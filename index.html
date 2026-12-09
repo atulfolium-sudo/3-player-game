@@ -127,25 +127,25 @@ function runReact(done){
   const pad=$('#pad');let go=false,t0=0;
   const tm=setTimeout(()=>{go=true;pad.className='pad go';pad.textContent='TAP!';t0=now()},rnd(1500,4500));
   const hit=e=>{e.preventDefault();pad.onpointerdown=pad.onkeydown=null;
-    if(!go){clearTimeout(tm);done(2000,'Too early! That is a 2-second penalty.')}else done(Math.round(now()-t0))};
+    if(!go){clearTimeout(tm);done(1000,'Too early! That is a 1-second penalty.')}else done(Math.round(now()-t0))};
   pad.onpointerdown=hit;pad.onkeydown=e=>{if(e.key===' '||e.key==='Enter')hit(e)};pad.focus();
 }
 function runMath(done){
   const qs=[];for(let i=0;i<5;i++){const op=rnd(0,2);let a,b;
-    if(op===0){a=rnd(12,79);b=rnd(12,79);qs.push({t:`${a} + ${b}`,a:a+b})}
-    else if(op===1){a=rnd(3,12);b=rnd(3,12);qs.push({t:`${a} × ${b}`,a:a*b})}
-    else{a=rnd(40,99);b=rnd(11,39);qs.push({t:`${a} − ${b}`,a:a-b})}}
+    if(op===0){a=rnd(5,40);b=rnd(5,40);qs.push({t:`${a} + ${b}`,a:a+b})}
+    else if(op===1){a=rnd(2,9);b=rnd(2,9);qs.push({t:`${a} × ${b}`,a:a*b})}
+    else{a=rnd(20,60);b=rnd(3,19);qs.push({t:`${a} − ${b}`,a:a-b})}}
   let k=0,wrong=0;const t0=now();
   const ask=()=>{const q=qs[k];
-    show(`<form id="f" class="col"><p class="tag">Question ${k+1} of 5</p><p class="big">${q.t} = ?</p><input id="a" inputmode="numeric" autocomplete="off" autofocus aria-label="Your answer"><button>Submit</button><p class="small">Each wrong answer adds 5 seconds.</p></form>`);
+    show(`<form id="f" class="col"><p class="tag">Question ${k+1} of 5</p><p class="big">${q.t} = ?</p><input id="a" inputmode="numeric" autocomplete="off" autofocus aria-label="Your answer"><button>Submit</button><p class="small">Each wrong answer adds 3 seconds.</p></form>`);
     $('#f').onsubmit=e=>{e.preventDefault();const v=$('#a').value.trim();if(v==='')return;
       if(Number(v)!==q.a)wrong++;k++;
-      k<5?ask():done(Math.round(now()-t0)+wrong*5000,`${5-wrong} of 5 correct`)}};
+      k<5?ask():done(Math.round(now()-t0)+wrong*3000,`${5-wrong} of 5 correct`)}};
   ask();
 }
 function runMem(done){
   let L=3,best=0;
-  const lvl=()=>{let d='';for(let i=0;i<L;i++)d+=rnd(0,9);const ms=800+L*450;
+  const lvl=()=>{let d='';for(let i=0;i<L;i++)d+=rnd(0,9);const ms=1500+L*700;
     show(`<div class="col"><p class="tag">Remember these ${L} digits</p><p class="digits">${d}</p><div class="bar"><i style="animation-duration:${ms}ms"></i></div></div>`);
     setTimeout(()=>{
       show(`<form id="f" class="col"><p class="tag">${L} digits</p><h2>Type the number</h2><input id="a" inputmode="numeric" autocomplete="off" autofocus aria-label="The number"><button>Check</button></form>`);
@@ -156,28 +156,28 @@ function runMem(done){
 }
 function runStroop(done){
   const C=[['Red','#ff5a5f'],['Blue','#4d9bff'],['Green','#3ccf6e'],['Yellow','#ffd23f']];
-  const N=8;let k=0,wrong=0;const t0=now();
+  const N=6;let k=0,wrong=0;const t0=now();
   const ask=()=>{const w=rnd(0,3);let ink;do ink=rnd(0,3);while(ink===w);
     show(`<div class="col"><p class="tag">${k+1} of ${N}: tap the colour of the ink, not the word</p><div class="ink"><span style="color:${C[ink][1]}">${C[w][0].toUpperCase()}</span></div><div class="grid4">${C.map((c,i)=>`<button data-i="${i}">${c[0]}</button>`).join('')}</div></div>`);
     stage.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{if(Number(b.dataset.i)!==ink)wrong++;k++;
-      k<N?ask():done(Math.round(now()-t0)+wrong*2000,`${N-wrong} of ${N} correct`)})};
+      k<N?ask():done(Math.round(now()-t0)+wrong*1000,`${N-wrong} of ${N} correct`)})};
   ask();
 }
 function runTimer(done){
-  show(`<div class="col"><p class="tag">Stop the clock at exactly 5.00 seconds</p><p class="big" id="clk">0.00</p><button id="tb">Start</button><p class="small">The clock hides after 1.5 seconds. Count in your head!</p></div>`);
+  show(`<div class="col"><p class="tag">Stop the clock at exactly 5.00 seconds</p><p class="big" id="clk">0.00</p><button id="tb">Start</button><p class="small">The clock hides after 2.5 seconds. Count in your head!</p></div>`);
   const clk=$('#clk'),b=$('#tb');let t0=0,raf=0;b.focus();
   b.onclick=()=>{
-    if(!t0){t0=now();b.textContent='Stop';const tick=()=>{const t=now()-t0;clk.textContent=t<1500?(t/1000).toFixed(2):'?.??';raf=requestAnimationFrame(tick)};tick()}
+    if(!t0){t0=now();b.textContent='Stop';const tick=()=>{const t=now()-t0;clk.textContent=t<2500?(t/1000).toFixed(2):'?.??';raf=requestAnimationFrame(tick)};tick()}
     else{cancelAnimationFrame(raf);const t=now()-t0;b.onclick=null;clk.textContent=(t/1000).toFixed(2);
       done(Math.round(Math.abs(t-5000)),`You stopped at ${(t/1000).toFixed(2)} s`)}};
 }
 
 const R=[
- {name:'Lightning reflex',rule:'Wait for the box to turn green, then tap it as fast as you can. Tap too early and you get a 2-second penalty. Fastest wins.',low:true,fmt:s=>s+' ms',run:runReact},
- {name:'Quick maths',rule:'Answer 5 sums as fast as you can. Each wrong answer adds 5 seconds. Fastest total time wins.',low:true,fmt:secs,run:runMath},
+ {name:'Lightning reflex',rule:'Wait for the box to turn green, then tap it as fast as you can. Tap too early and you get a 1-second penalty. Fastest wins.',low:true,fmt:s=>s+' ms',run:runReact},
+ {name:'Quick maths',rule:'Answer 5 easy sums as fast as you can. Each wrong answer adds 3 seconds. Fastest total time wins.',low:true,fmt:secs,run:runMath},
  {name:'Memory digits',rule:'A number flashes on screen. Type it back. It gets one digit longer each time until you miss. Longest number wins.',low:false,fmt:s=>s+' digits',run:runMem},
- {name:'Colour trap',rule:'A colour word appears in a different ink. Tap the INK colour, not the word. 8 words. Each mistake adds 2 seconds. Fastest wins.',low:true,fmt:secs,run:runStroop},
- {name:'Blind timer',rule:'Press start and stop the clock at exactly 5.00 seconds. The clock disappears after 1.5 seconds. Closest wins.',low:true,fmt:s=>secs(s)+' off',run:runTimer}
+ {name:'Colour trap',rule:'A colour word appears in a different ink. Tap the INK colour, not the word. 6 words. Each mistake adds 1 second. Fastest wins.',low:true,fmt:secs,run:runStroop},
+ {name:'Blind timer',rule:'Press start and stop the clock at exactly 5.00 seconds. The clock disappears after 2.5 seconds. Closest wins.',low:true,fmt:s=>secs(s)+' off',run:runTimer}
 ];
 function rankRes(res,x){
   res.sort((a,b)=>x.low?a.score-b.score:b.score-a.score);
