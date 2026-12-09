@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mark Duel</title>
+<meta name="claude:search" content="An online game for three players in different places that decides who gets 1 mark, 0.5 marks and 0 marks. Each player plays five quick rounds on their own phone: a reflex test, quick maths, a digit memory test, a colour-word test and a blind five-second timer. Each round gives 3, 2 or 1 points, and the highest total wins. Everyone uses the same game code, then the result codes of all players are combined to show the winner. It looks like a bold yellow game-show scoreboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: loud, friendly classroom game show.
+   IDEA: a TV quiz-show set: scoreboard on top, one big play stage.
+   PICTURE: the live game stage itself, chunky card with offset shadow.
+   COLOUR and TYPE: show-yellow ground, black ink, hot pink + blue accents; Lilita One + Rubik.
+   LAYOUT: title + scoreboard band, then the stage, then how-scoring-works. */
+:root{color-scheme:light dark;--bg:light-dark(#ffd23f,#15120a);--ink:light-dark(#1a1407,#fff4cc);--card:light-dark(#fffaf0,#262012);--soft:light-dark(#5a4a1a,#d9cc9c);--hot:#ef476f;--blue:#1d6fe0;--line:light-dark(#1a1407,#fff4cc)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big,.digits{font-family:"Lilita One",Rubik,sans-serif;font-weight:400;line-height:1.05;margin:0}
+.wrap{max-width:860px;margin:0 auto;padding:clamp(20px,4vw,44px) max(4vw,16px)}
+button,input{font:inherit}
+button{min-height:48px;padding:10px 22px;border:3px solid var(--line);border-radius:14px;background:var(--hot);color:#fff;font-weight:800;font-size:17px;cursor:pointer;box-shadow:4px 4px 0 var(--line);transition:transform .08s}
+button:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--line)}
+button.alt{background:var(--card);color:var(--ink)}
+button:focus-visible,input:focus-visible,.pad:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+textarea{font:14px/1.4 ui-monospace,monospace;padding:10px;border:3px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);width:100%;min-height:64px;resize:vertical;overflow-wrap:anywhere}
+textarea:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.err{color:var(--hot);font-weight:600;margin:0}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;width:100%}
+.modes button{display:grid;gap:4px;text-align:left;padding:16px;min-height:96px}
+.modes small{font-weight:400;font-size:14px;opacity:.9}
+input{min-height:50px;font-size:20px;padding:8px 14px;border:3px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);width:100%;text-align:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:16px;margin-bottom:22px}
+h1{font-size:clamp(40px,8vw,60px);text-wrap:balance}
+.sub{margin:6px 0 0;color:var(--soft);font-weight:600}
+#board{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:flex;align-items:center;gap:10px;background:var(--card);border:3px solid var(--line);border-radius:12px;padding:6px 12px;font-weight:600}
+.chip b{font-family:"Lilita One";font-size:22px;font-weight:400;color:var(--hot)}
+.dots{display:flex;gap:6px;margin-top:8px}
+.dots i{width:22px;height:8px;border-radius:4px;border:2px solid var(--line)}
+.dots i.done{background:var(--line)}.dots i.now{background:var(--hot)}
+</style>
+<div class="wrap">
+<header>
+  <div><h1>Mark Duel</h1><p class="sub">3 players, 5 rounds, each on their own phone. Winner gets 1 mark, 2nd gets 0.5, 3rd gets 0.</p></div>
+  <div><div id="board"></div><div class="dots" id="dots"></div></div>
+</header>
+
+<style>
+.stage{background:var(--card);border:3px solid var(--line);border-radius:22px;box-shadow:7px 7px 0 var(--line);padding:clamp(18px,4vw,36px);min-height:380px;display:grid;place-items:center;text-align:center}
+.col{display:grid;gap:14px;justify-items:center;width:100%;max-width:440px}
+.col form,form.col{width:100%}
+h2{font-size:clamp(30px,6vw,44px)}
+.tag{margin:0;font-weight:800;color:var(--hot)}
+.small{margin:0;color:var(--soft);font-size:14px}
+.big{font-size:clamp(40px,10vw,64px)}
+.digits{font-size:clamp(40px,11vw,72px);letter-spacing:.08em;overflow-wrap:anywhere}
+.names{display:grid;gap:10px;width:100%}
+.pad{width:100%;min-height:300px;border-radius:16px;display:grid;place-items:center;font:400 clamp(30px,7vw,48px) "Lilita One",sans-serif;color:#fff;cursor:pointer;user-select:none;touch-action:manipulation;border:3px solid var(--line)}
+.pad.wait{background:#d62839}.pad.go{background:#1f9d4c}
+.ink{background:#15120a;border-radius:16px;padding:26px 10px;width:100%;font:400 clamp(40px,10vw,60px) "Lilita One",sans-serif}
+.grid4{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+.grid4 button{background:var(--card);color:var(--ink)}
+.bar{width:100%;height:10px;border:2px solid var(--line);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--hot);animation:shrink linear forwards}
+@keyframes shrink{from{width:100%}to{width:0}}
+table{width:100%;border-collapse:collapse;font-size:16px}
+th,td{padding:10px 8px;border-bottom:2px solid color-mix(in srgb,var(--line) 20%,transparent);text-align:left}
+td.n,th.n{text-align:right;white-space:nowrap}
+.podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;width:100%}
+.pod{border:3px solid var(--line);border-radius:14px;padding:12px 6px;display:grid;gap:4px}
+.pod b{font-family:"Lilita One";font-weight:400;font-size:clamp(22px,5vw,32px)}
+.pod span{font-weight:600;overflow-wrap:anywhere}
+.p1{background:var(--hot);color:#fff;min-height:200px;order:2}
+.p2{background:var(--blue);color:#fff;min-height:160px;order:1}
+.p3{background:var(--card);min-height:120px;order:3}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+</style>
+<main class="stage" id="stage" aria-live="polite"></main>
+
+<style>
+.how{margin-top:34px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:18px}
+.how h3{margin:0 0 4px;font-size:18px}
+.how p{margin:0;color:var(--soft)}
+</style>
+<section class="how">
+  <div><h3>The 5 rounds</h3><p>Reflex, quick maths, memory, colour focus and a blind 5-second timer. A mix of speed, brains and luck, so anyone can win.</p></div>
+  <div><h3>Scoring</h3><p>Each round gives 3 points to the best, 2 to second and 1 to third. Equal scores get equal points. Highest total wins.</p></div>
+  <div><h3>Ties</h3><p>If totals are level, the better blind-timer score wins, then the faster reflex.</p></div>
+  <div><h3>Playing from different places</h3><p>Everyone types the same game code, so all 3 get exactly the same questions. Each player sends their result code to the group, and anyone pastes all 3 in to see the winner. Your first try counts.</p></div>
+</section>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const stage=$('#stage');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const now=()=>performance.now();
+const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0};
+let rng=Math.random;
+const rnd=(a,b)=>a+Math.floor(rng()*(b-a+1));
+function seedRound(code,i){if(!code){rng=Math.random;return}let s=hash(code+'#'+i);
+  rng=()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const b64e=s=>btoa(unescape(encodeURIComponent(s))),b64d=s=>decodeURIComponent(escape(atob(s)));
+let me=null;
+const secs=s=>(s/1000).toFixed(2)+' s';
+let P=[],r=0;
+
+function show(h){stage.innerHTML=h;const f=stage.querySelector('[autofocus]');if(f)f.focus();}
+function board(){
+  if(me){$('#board').innerHTML=`<div class="chip"><span>${esc(me.name)}</span></div><div class="chip"><span>Game</span><b>${esc(me.code)}</b></div>`;
+    $('#dots').innerHTML=R.map((x,i)=>`<i class="${i<r?'done':i===r?'now':''}"></i>`).join('');return}
+  $('#board').innerHTML=P.map(p=>`<div class="chip"><span>${esc(p.name)}</span><b>${p.total}</b></div>`).join('');
+  $('#dots').innerHTML=P.length?R.map((x,i)=>`<i class="${i<r?'done':i===r?'now':''}"></i>`).join(''):'';
+}
+
+function runReact(done){
+  show(`<div class="pad wait" id="pad" role="button" tabindex="0">Wait for green…</div>`);
+  const pad=$('#pad');let go=false,t0=0;
+  const tm=setTimeout(()=>{go=true;pad.className='pad go';pad.textContent='TAP!';t0=now()},rnd(1500,4500));
+  const hit=e=>{e.preventDefault();pad.onpointerdown=pad.onkeydown=null;
+    if(!go){clearTimeout(tm);done(2000,'Too early! That is a 2-second penalty.')}else done(Math.round(now()-t0))};
+  pad.onpointerdown=hit;pad.onkeydown=e=>{if(e.key===' '||e.key==='Enter')hit(e)};pad.focus();
+}
+function runMath(done){
+  const qs=[];for(let i=0;i<5;i++){const op=rnd(0,2);let a,b;
+    if(op===0){a=rnd(12,79);b=rnd(12,79);qs.push({t:`${a} + ${b}`,a:a+b})}
+    else if(op===1){a=rnd(3,12);b=rnd(3,12);qs.push({t:`${a} × ${b}`,a:a*b})}
+    else{a=rnd(40,99);b=rnd(11,39);qs.push({t:`${a} − ${b}`,a:a-b})}}
+  let k=0,wrong=0;const t0=now();
+  const ask=()=>{const q=qs[k];
+    show(`<form id="f" class="col"><p class="tag">Question ${k+1} of 5</p><p class="big">${q.t} = ?</p><input id="a" inputmode="numeric" autocomplete="off" autofocus aria-label="Your answer"><button>Submit</button><p class="small">Each wrong answer adds 5 seconds.</p></form>`);
+    $('#f').onsubmit=e=>{e.preventDefault();const v=$('#a').value.trim();if(v==='')return;
+      if(Number(v)!==q.a)wrong++;k++;
+      k<5?ask():done(Math.round(now()-t0)+wrong*5000,`${5-wrong} of 5 correct`)}};
+  ask();
+}
+function runMem(done){
+  let L=3,best=0;
+  const lvl=()=>{let d='';for(let i=0;i<L;i++)d+=rnd(0,9);const ms=800+L*450;
+    show(`<div class="col"><p class="tag">Remember these ${L} digits</p><p class="digits">${d}</p><div class="bar"><i style="animation-duration:${ms}ms"></i></div></div>`);
+    setTimeout(()=>{
+      show(`<form id="f" class="col"><p class="tag">${L} digits</p><h2>Type the number</h2><input id="a" inputmode="numeric" autocomplete="off" autofocus aria-label="The number"><button>Check</button></form>`);
+      $('#f').onsubmit=e=>{e.preventDefault();const v=$('#a').value.replace(/\s/g,'');
+        if(v===d){best=L;if(L>=12)done(best,'Perfect memory!');else{L++;lvl()}}
+        else done(best,`The number was ${d}`)}},ms)};
+  lvl();
+}
+function runStroop(done){
+  const C=[['Red','#ff5a5f'],['Blue','#4d9bff'],['Green','#3ccf6e'],['Yellow','#ffd23f']];
+  const N=8;let k=0,wrong=0;const t0=now();
+  const ask=()=>{const w=rnd(0,3);let ink;do ink=rnd(0,3);while(ink===w);
+    show(`<div class="col"><p class="tag">${k+1} of ${N}: tap the colour of the ink, not the word</p><div class="ink"><span style="color:${C[ink][1]}">${C[w][0].toUpperCase()}</span></div><div class="grid4">${C.map((c,i)=>`<button data-i="${i}">${c[0]}</button>`).join('')}</div></div>`);
+    stage.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{if(Number(b.dataset.i)!==ink)wrong++;k++;
+      k<N?ask():done(Math.round(now()-t0)+wrong*2000,`${N-wrong} of ${N} correct`)})};
+  ask();
+}
+function runTimer(done){
+  show(`<div class="col"><p class="tag">Stop the clock at exactly 5.00 seconds</p><p class="big" id="clk">0.00</p><button id="tb">Start</button><p class="small">The clock hides after 1.5 seconds. Count in your head!</p></div>`);
+  const clk=$('#clk'),b=$('#tb');let t0=0,raf=0;b.focus();
+  b.onclick=()=>{
+    if(!t0){t0=now();b.textContent='Stop';const tick=()=>{const t=now()-t0;clk.textContent=t<1500?(t/1000).toFixed(2):'?.??';raf=requestAnimationFrame(tick)};tick()}
+    else{cancelAnimationFrame(raf);const t=now()-t0;b.onclick=null;clk.textContent=(t/1000).toFixed(2);
+      done(Math.round(Math.abs(t-5000)),`You stopped at ${(t/1000).toFixed(2)} s`)}};
+}
+
+const R=[
+ {name:'Lightning reflex',rule:'Wait for the box to turn green, then tap it as fast as you can. Tap too early and you get a 2-second penalty. Fastest wins.',low:true,fmt:s=>s+' ms',run:runReact},
+ {name:'Quick maths',rule:'Answer 5 sums as fast as you can. Each wrong answer adds 5 seconds. Fastest total time wins.',low:true,fmt:secs,run:runMath},
+ {name:'Memory digits',rule:'A number flashes on screen. Type it back. It gets one digit longer each time until you miss. Longest number wins.',low:false,fmt:s=>s+' digits',run:runMem},
+ {name:'Colour trap',rule:'A colour word appears in a different ink. Tap the INK colour, not the word. 8 words. Each mistake adds 2 seconds. Fastest wins.',low:true,fmt:secs,run:runStroop},
+ {name:'Blind timer',rule:'Press start and stop the clock at exactly 5.00 seconds. The clock disappears after 1.5 seconds. Closest wins.',low:true,fmt:s=>secs(s)+' off',run:runTimer}
+];
+function rankRes(res,x){
+  res.sort((a,b)=>x.low?a.score-b.score:b.score-a.score);
+  res.forEach((o,k)=>{o.pts=k>0&&o.score===res[k-1].score?res[k-1].pts:3-k});
+  return res;
+}
+
+const order=()=>[...P].sort((a,b)=>b.total-a.total||((a.tb??0)-(b.tb??0)));
+function showFinal(){
+  const o=order(),M=['1 mark','0.5 marks','0 marks'],cls=['p1','p2','p3'],pl=['1st','2nd','3rd'];
+  const text=o.map((p,k)=>`${pl[k]}: ${p.name} (${p.total} points) gets ${M[k]}`).join('\n');
+  show(`<div class="col" style="max-width:620px">
+    <p class="tag">Final results</p><h2>${esc(o[0].name)} wins!</h2>
+    <div class="podium">${o.map((p,k)=>`<div class="pod ${cls[k]}"><span>${pl[k]}</span><span>${esc(p.name)}</span><b>${M[k]}</b><span>${p.total} pts</span></div>`).join('')}</div>
+    <table><thead><tr><th>Round</th>${P.map(p=>`<th class="n">${esc(p.name)}</th>`).join('')}</tr></thead><tbody>
+    ${R.map((x,i)=>`<tr><td>${x.name}</td>${P.map(p=>`<td class="n">${x.fmt(p.scores[i])}</td>`).join('')}</tr>`).join('')}
+    <tr><td><b>Total points</b></td>${P.map(p=>`<td class="n"><b>${p.total}</b></td>`).join('')}</tr></tbody></table>
+    <div class="row"><button id="cp">Copy result</button><button id="again" class="alt">Play again</button></div>
+    <p class="small" id="msg"></p></div>`);
+  $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText('Mark Duel result\n'+text);$('#msg').textContent='Copied. Paste it in your report or group chat.'}catch(e){$('#msg').textContent=text}};
+  $('#again').onclick=setup;
+}
+
+function setup(){P=[];r=0;me=null;seedRound(null);board();onlineSetup()}
+
+function onlineSetup(){
+  const sugg=Array.from({length:5},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');
+  show(`<form id="f" class="col"><h2>Join the online duel</h2>
+    <p>One person makes the game code and sends it to the group. Everyone types the <b>same code</b>.</p>
+    <input id="nm" placeholder="Your name" aria-label="Your name" maxlength="20" autofocus>
+    <input id="cd" placeholder="Game code, e.g. ${sugg}" aria-label="Game code" maxlength="12" style="text-transform:uppercase">
+    <button type="button" id="mk" class="alt">Make a new code for me</button>
+    <p class="err" id="er"></p>
+    <button>Start my 5 rounds</button>
+    <button type="button" id="bk" class="alt">Combine result codes</button></form>`);
+  $('#mk').onclick=()=>{$('#cd').value=sugg};
+  $('#bk').onclick=combine;
+  $('#f').onsubmit=e=>{e.preventDefault();
+    const name=$('#nm').value.trim(),code=$('#cd').value.trim().toUpperCase().replace(/\s/g,'');
+    if(!name||code.length<3){$('#er').textContent='Enter your name and a game code of at least 3 characters.';return}
+    me={name,code,scores:[]};r=0;
+    const prev=store.get('md:'+code+':'+name.toLowerCase());
+    if(prev){board();return showCode(prev,true)}
+    onlineRound();
+  };
+}
+
+function onlineRound(){
+  board();const x=R[r];
+  show(`<div class="col"><p class="tag">Round ${r+1} of ${R.length}</p><h2>${x.name}</h2><p>${x.rule}</p><p class="small">Your first try counts, so play honestly.</p><button id="go" autofocus>Start round</button></div>`);
+  $('#go').onclick=()=>{seedRound(me.code,r);x.run((score,note)=>{
+    me.scores[r]=score;r++;board();
+    show(`<div class="col"><p class="tag">${x.name}</p><p class="big">${x.fmt(score)}</p>${note?`<p>${esc(note)}</p>`:''}<button id="nx" autofocus>${r<R.length?'Next round':'Get my result code'}</button></div>`);
+    $('#nx').onclick=()=>{if(r<R.length)onlineRound();else{
+      const json=JSON.stringify({n:me.name,c:me.code,s:me.scores});
+      const code='MD1.'+b64e(json)+'.'+hash(json+'|duel').toString(36);
+      store.set('md:'+me.code+':'+me.name.toLowerCase(),code);showCode(code,false)}};
+  })};
+}
+
+function showCode(code,again){
+  show(`<div class="col"><p class="tag">${again?'You already played this game':'All 5 rounds done'}</p><h2>Send this code to your group</h2>
+    <textarea id="rc" readonly aria-label="Your result code">${esc(code)}</textarea>
+    <div class="row"><button id="cp">Copy my code</button><button id="cb" class="alt">Combine results</button></div>
+    <p class="small" id="msg">When all 3 codes are in your group chat, anyone can tap Combine results and paste them.</p></div>`);
+  $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(code);$('#msg').textContent='Copied! Paste it in your group chat.'}catch(e){$('#rc').select();$('#msg').textContent='Select the code above and copy it.'}};
+  $('#cb').onclick=combine;
+}
+
+function parseCode(t){
+  const m=t.trim().replace(/\s/g,'').split('.');
+  if(m.length!==3||m[0]!=='MD1')throw 0;
+  const json=b64d(m[1]);if(hash(json+'|duel').toString(36)!==m[2])throw 0;
+  const o=JSON.parse(json);if(!Array.isArray(o.s)||o.s.length!==R.length||!o.s.every(Number.isFinite))throw 0;
+  return o;
+}
+
+function combine(){
+  me=null;P=[];r=0;board();
+  show(`<form id="f" class="col" style="max-width:560px"><h2>Combine result codes</h2><p>Paste each player's result code.</p>
+    ${[1,2,3].map(n=>`<textarea id="c${n}" aria-label="Result code ${n}" placeholder="Player ${n} result code"></textarea>`).join('')}
+    <p class="err" id="er"></p><button>Show the winner</button><button type="button" id="bk" class="alt">Back</button></form>`);
+  $('#bk').onclick=setup;
+  $('#f').onsubmit=e=>{e.preventDefault();const out=[];
+    for(const n of [1,2,3]){try{out.push(parseCode($('#c'+n).value))}catch(x){$('#er').textContent=`Code ${n} is missing, incomplete or has been changed. Ask that player to copy it again.`;return}}
+    if(new Set(out.map(o=>o.c)).size>1){$('#er').textContent='These codes come from different games. Everyone must use the same game code.';return}
+    if(new Set(out.map(o=>o.n.toLowerCase())).size<3){$('#er').textContent='Two codes have the same player name. Paste 3 different players.';return}
+    P=out.map(o=>({name:o.n,total:0,scores:o.s,tb:o.s[4]+o.s[0]/1e6}));
+    R.forEach((x,i)=>rankRes(P.map(p=>({p,score:p.scores[i]})),x).forEach(o=>o.p.total+=o.pts));
+    r=R.length;board();showFinal();
+  };
+}
+
+setup();
+}
+</script>
+</body>
+</html>
