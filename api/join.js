@@ -34,6 +34,17 @@ return {1, name, count + 1}
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
+  // Open /api/join in a browser to check the setup.
+  if (req.method === 'GET') {
+    if (!URL || !TOKEN) return res.status(200).json({ function: 'ok', database: 'NOT CONNECTED: add Upstash for Redis in Vercel Storage, then redeploy' });
+    try {
+      const r = await fetch(URL, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify(['PING']) });
+      const out = await r.json();
+      return res.status(200).json({ function: 'ok', database: out.result === 'PONG' ? 'ok' : 'ERROR: ' + (out.error || 'no answer'), secret: process.env.MD_SECRET ? 'ok' : 'not set (optional, but recommended)' });
+    } catch (e) {
+      return res.status(200).json({ function: 'ok', database: 'ERROR: cannot reach the database' });
+    }
+  }
   if (req.method !== 'POST') return res.status(405).json({ error: 'method' });
   if (!URL || !TOKEN) return res.status(500).json({ error: 'setup' });
 

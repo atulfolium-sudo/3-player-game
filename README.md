@@ -55,7 +55,18 @@ The `api` folder must be uploaded too, or the code check won't work.
 ### 4. Redeploy
 Go to **Deployments**, open the latest one, and choose **Redeploy**, so the new settings take effect.
 
-### 5. Test it
+### 5. Check the setup
+Open `https://<your-site>.vercel.app/api/join` in a browser. You should see:
+
+```
+{"function":"ok","database":"ok","secret":"ok"}
+```
+
+- **404 / page not found:** the `api` folder wasn't uploaded. Upload it and redeploy.
+- **database: NOT CONNECTED:** do step 2, then redeploy.
+- **database: ERROR:** the database settings are wrong. Reconnect the store in Storage and redeploy.
+
+### 6. Test it
 Open your link, enter a name and a new code, and tap **Start my 5 rounds**. If it starts, everything works. If you see *"The game server is not working"*, check steps 2 to 4.
 
 ---
@@ -149,7 +160,9 @@ These records are deleted automatically after **30 days**. Scores are **not** st
 | "You already played this game" | This phone has already played this code. The saved result code is shown again. |
 | "This code is already used on 3 devices" | Make a new code and share it with your team. Everyone plays again with the new code. |
 | "Someone on another device already joined this code as …" | Use your own name. If that really is you on a new phone, make a new code with your team. |
-| "The game server is not working" | The database isn't connected. Check the Vercel setup steps 2 to 4. |
+| "Game server not found" | The `api` folder isn't uploaded. Upload it and redeploy. |
+| "Game server has no database connected" | Do Vercel setup step 2, then redeploy. |
+| "The game server could not reach its database" | Open `/api/join` on your site to see the problem (setup step 5). |
 | "Could not check the code" | Check your internet and try again. |
 | Copy button doesn't work | Press and hold the code box, then choose **Select all** and **Copy**. |
 | Questions look different between players | Someone is using an old version. Everyone should use the same link. |

@@ -211,7 +211,7 @@ async function joinCode(code,name){
   const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),12000);
   try{const res=await fetch('/api/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,name,device:deviceId()}),signal:ac.signal});
     let j={};try{j=await res.json()}catch(e){}
-    if(!res.ok&&!j.error)j.error='server';return j}
+    if(!res.ok&&!j.error)j.error=res.status===404?'missing':'server';return j}
   catch(e){return{error:'network'}}finally{clearTimeout(tm)}
 }
 
@@ -238,7 +238,9 @@ function onlineSetup(){
     if(j.error==='name'){er.textContent=`Someone on another device already joined this code as "${j.taken||name}". Use your own name.`;return}
     if(j.error==='bad'){er.textContent='Check your name and game code and try again.';return}
     if(j.error==='network'){er.textContent='Could not check the code. Check your internet and try again.';return}
-    if(j.error||!j.seed){er.textContent='The game server is not working right now. Try again in a minute.';return}
+    if(j.error==='missing'){er.textContent='Game server not found: the api/join.js file is not uploaded. (Setup problem, see README.)';return}
+    if(j.error==='setup'){er.textContent='Game server has no database connected. Add Upstash for Redis in Vercel Storage, then redeploy. (Setup problem, see README.)';return}
+    if(j.error||!j.seed){er.textContent='The game server could not reach its database. Try again in a minute. If it keeps happening, open /api/join on this site to check the setup.';return}
     me={name:j.name,code,seed:j.seed,scores:[],note:j.name!==name?`This phone already joined this code as ${j.name}, so you play as ${j.name}.`:`You are player ${j.slot} of 3 on this code.`};r=0;
     const prev=store.get('md:'+code+':'+me.name.toLowerCase());
     if(prev){board();return showCode(prev,true)}
