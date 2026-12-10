@@ -21,6 +21,7 @@ h1,h2,.big,.digits{font-family:"Lilita One",Rubik,sans-serif;font-weight:400;lin
 .wrap{max-width:860px;margin:0 auto;padding:clamp(20px,4vw,44px) max(4vw,16px)}
 button,input{font:inherit}
 button{min-height:48px;padding:10px 22px;border:3px solid var(--line);border-radius:14px;background:var(--hot);color:#fff;font-weight:800;font-size:17px;cursor:pointer;box-shadow:4px 4px 0 var(--line);transition:transform .08s}
+button:disabled{opacity:.6;cursor:wait}
 button:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--line)}
 button.alt{background:var(--card);color:var(--ink)}
 button:focus-visible,input:focus-visible,.pad:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
@@ -93,7 +94,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
   <div><h3>The 5 rounds</h3><p>Reflex, quick maths, memory, colour focus and a blind 5-second timer. A mix of speed, brains and luck, so anyone can win.</p></div>
   <div><h3>Scoring</h3><p>Each round gives 3 points to the best, 2 to second and 1 to third. Equal scores get equal points. Highest total wins.</p></div>
   <div><h3>Ties</h3><p>If totals are level, the better blind-timer score wins, then the faster reflex.</p></div>
-  <div><h3>Playing from different places</h3><p>Everyone types the same game code, so all 3 get exactly the same questions. Each player sends their result code to the group, and anyone pastes all 3 in to see the winner. Your first try counts.</p></div>
+  <div><h3>Playing from different places</h3><p>Everyone types the same game code, so all 3 get exactly the same questions. Each code works on 3 devices only. If a 4th device tries, it is blocked and you need a new code. Each player sends their result code to the group, and anyone pastes all 3 in to see the winner. Your first try counts.</p></div>
 </section>
 </div>
 
@@ -203,23 +204,43 @@ function showFinal(){
 
 function setup(){P=[];r=0;me=null;seedRound(null);board();onlineSetup()}
 
+function deviceId(){let d=store.get('md:device');
+  if(!d){d=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');store.set('md:device',d)}
+  return d}
+async function joinCode(code,name){
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),12000);
+  try{const res=await fetch('/api/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,name,device:deviceId()}),signal:ac.signal});
+    let j={};try{j=await res.json()}catch(e){}
+    if(!res.ok&&!j.error)j.error='server';return j}
+  catch(e){return{error:'network'}}finally{clearTimeout(tm)}
+}
+
 function onlineSetup(){
-  const sugg=Array.from({length:5},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');
+  const sugg=Array.from({length:6},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');
   show(`<form id="f" class="col"><h2>Join the online duel</h2>
-    <p>One person makes the game code and sends it to the group. Everyone types the <b>same code</b>.</p>
+    <p>One person makes the game code and sends it to the team. Everyone types the <b>same code</b>. Each code works on <b>3 devices only</b>.</p>
     <input id="nm" placeholder="Your name" aria-label="Your name" maxlength="20" autofocus>
     <input id="cd" placeholder="Game code, e.g. ${sugg}" aria-label="Game code" maxlength="12" style="text-transform:uppercase">
     <button type="button" id="mk" class="alt">Make a new code for me</button>
     <p class="err" id="er"></p>
-    <button>Start my 5 rounds</button>
+    <button id="st">Start my 5 rounds</button>
     <button type="button" id="bk" class="alt">Combine result codes</button></form>`);
   $('#mk').onclick=()=>{$('#cd').value=sugg};
   $('#bk').onclick=combine;
-  $('#f').onsubmit=e=>{e.preventDefault();
-    const name=$('#nm').value.trim(),code=$('#cd').value.trim().toUpperCase().replace(/\s/g,'');
-    if(!name||code.length<3){$('#er').textContent='Enter your name and a game code of at least 3 characters.';return}
-    me={name,code,scores:[]};r=0;
-    const prev=store.get('md:'+code+':'+name.toLowerCase());
+  $('#f').onsubmit=async e=>{e.preventDefault();
+    const er=$('#er'),st=$('#st');
+    const name=$('#nm').value.trim(),code=$('#cd').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+    if(!name||code.length<4){er.textContent='Enter your name and a game code of at least 4 letters or numbers.';return}
+    st.disabled=true;st.textContent='Checking code…';er.textContent='';
+    const j=await joinCode(code,name);
+    st.disabled=false;st.textContent='Start my 5 rounds';
+    if(j.error==='full'){er.textContent='This code is already used on 3 devices. Please make a new code and share it with your team members.';return}
+    if(j.error==='name'){er.textContent=`Someone on another device already joined this code as "${j.taken||name}". Use your own name.`;return}
+    if(j.error==='bad'){er.textContent='Check your name and game code and try again.';return}
+    if(j.error==='network'){er.textContent='Could not check the code. Check your internet and try again.';return}
+    if(j.error||!j.seed){er.textContent='The game server is not working right now. Try again in a minute.';return}
+    me={name:j.name,code,seed:j.seed,scores:[],note:j.name!==name?`This phone already joined this code as ${j.name}, so you play as ${j.name}.`:`You are player ${j.slot} of 3 on this code.`};r=0;
+    const prev=store.get('md:'+code+':'+me.name.toLowerCase());
     if(prev){board();return showCode(prev,true)}
     onlineRound();
   };
@@ -227,8 +248,8 @@ function onlineSetup(){
 
 function onlineRound(){
   board();const x=R[r];
-  show(`<div class="col"><p class="tag">Round ${r+1} of ${R.length}</p><h2>${x.name}</h2><p>${x.rule}</p><p class="small">Your first try counts, so play honestly.</p><button id="go" autofocus>Start round</button></div>`);
-  $('#go').onclick=()=>{seedRound(me.code,r);x.run((score,note)=>{
+  show(`<div class="col"><p class="tag">Round ${r+1} of ${R.length}</p><h2>${x.name}</h2><p>${x.rule}</p>${r===0&&me.note?`<p class="small">${esc(me.note)}</p>`:''}<p class="small">Your first try counts, so play honestly.</p><button id="go" autofocus>Start round</button></div>`);
+  $('#go').onclick=()=>{seedRound(me.seed,r);x.run((score,note)=>{
     me.scores[r]=score;r++;board();
     show(`<div class="col"><p class="tag">${x.name}</p><p class="big">${x.fmt(score)}</p>${note?`<p>${esc(note)}</p>`:''}<button id="nx" autofocus>${r<R.length?'Next round':'Get my result code'}</button></div>`);
     $('#nx').onclick=()=>{if(r<R.length)onlineRound();else{

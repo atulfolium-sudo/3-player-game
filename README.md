@@ -16,30 +16,47 @@ Each player plays on their own phone, from anywhere. Everyone gets exactly the s
 
 | File | What it is |
 |---|---|
-| `index.html` | The whole game in one file: page, design and game code |
+| `index.html` | The game: page, design and game code |
+| `api/join.js` | A small server function that allows each game code on 3 devices only |
 | `README.md` | This guide |
 
-There is no server, no database and nothing to install.
+Keep this folder structure exactly:
+
+```
+mark-duel/
+├── index.html
+├── README.md
+└── api/
+    └── join.js
+```
 
 ---
 
-## How to host it (free, about 2 minutes)
+## How to host it on Vercel (free)
 
-### Option 1: Netlify Drop (easiest)
-1. Put `index.html` in a new, empty folder.
-2. Go to **https://app.netlify.com/drop** and sign up free.
-3. Drag the folder onto the page.
-4. Copy the link Netlify gives you (for example `https://xyz-123.netlify.app`) and send it to your group.
+The game needs a tiny free database (Upstash for Redis) to count how many devices have used each code.
 
-To update the game later, open your site in Netlify, go to **Deploys**, and drag the folder in again.
+### 1. Put the files on Vercel
+- **With GitHub (recommended):** upload the folder to a GitHub repository, then in Vercel choose **Add New → Project** and import that repository.
+- **Without GitHub:** install the Vercel CLI and run `vercel --prod` inside the folder.
 
-### Option 2: GitHub Pages
-1. Create a new public repository and upload `index.html`.
-2. Go to **Settings → Pages**, choose the `main` branch, and save.
-3. Your link will be `https://<your-username>.github.io/<repo-name>/`.
+The `api` folder must be uploaded too, or the code check won't work.
 
-### Option 3: tiiny.host
-Upload `index.html` at **https://tiiny.host** and share the link. Free links may expire after a few days.
+### 2. Add the database
+1. In your Vercel project, open the **Storage** tab.
+2. Choose **Create Database → Upstash for Redis** and pick the **free** plan.
+3. Connect it to your project. Vercel adds the settings `KV_REST_API_URL` and `KV_REST_API_TOKEN` for you.
+
+### 3. Add a secret (recommended)
+1. Go to **Settings → Environment Variables**.
+2. Add `MD_SECRET` with any long random text, for example `k29Xp8...` (at least 30 characters).
+3. Don't share it. It keeps the questions secret.
+
+### 4. Redeploy
+Go to **Deployments**, open the latest one, and choose **Redeploy**, so the new settings take effect.
+
+### 5. Test it
+Open your link, enter a name and a new code, and tap **Start my 5 rounds**. If it starts, everything works. If you see *"The game server is not working"*, check steps 2 to 4.
 
 ---
 
@@ -52,6 +69,13 @@ Upload `index.html` at **https://tiiny.host** and share the link. Free links may
 5. **See the winner.** When all 3 codes are in, anyone taps **Combine result codes**, pastes them, and taps **Show the winner**.
 
 Your first try counts. Play only once.
+
+### One code = 3 devices only
+- Each game code can be opened on **3 devices at most**, one per team member.
+- If a 4th device tries, it sees: *"This code is already used on 3 devices. Please make a new code and share it with your team members."*
+- If that happens, someone may have used two phones. Make a **new code**, share it, and everyone plays again.
+- One phone can only join a code under **one name**. It can't come back as a different person.
+- Two devices can't use the same name on one code.
 
 ---
 
@@ -81,6 +105,7 @@ The rounds test speed, maths, memory, focus and judgement, so different players 
 ## Why it's fair
 
 - **Same questions for everyone:** the game code fixes the sums, digits, colours and reflex delay, so all players face identical challenges.
+- **No previewing:** the questions come from the server only after a device joins the code. Seeing them uses up one of the 3 places, so a player can't look at the questions on a second phone first without the team noticing.
 - **Clear rules:** the points decide the marks, not anyone's opinion.
 - **Mixed skills:** no single skill decides the winner.
 - **Can't be edited:** each result code has a check built in, so the game rejects a changed code.
@@ -89,14 +114,18 @@ The rounds test speed, maths, memory, focus and judgement, so different players 
 
 ## Where is the data stored?
 
-Nowhere online.
+**On the server (Upstash Redis, through Vercel):** only what the 3-device limit needs.
+- the game code
+- a random device ID for each phone (it says nothing about the person or phone)
+- the name entered on that device
 
-- Scores stay in the player's own browser while they play.
-- At the end, the name, game code and scores are packed into the **result code**. That code is the only copy of the result, and it goes wherever the player pastes it.
-- Each phone saves its own result in the browser's local storage, so the same player can't replay the same game on that phone.
-- **Combine result codes** works out the winner on the phone of whoever pastes the codes. Nothing is sent to any server.
+These records are deleted automatically after **30 days**. Scores are **not** stored on the server.
 
-The hosting site (Netlify, GitHub and so on) only stores `index.html`. It never sees scores.
+**On each phone:** the device ID and the player's result code, in the browser's local storage.
+
+**In the result code:** the name, game code and scores. It goes only where the player pastes it, like the team chat.
+
+**Combine result codes** works out the winner on the phone of whoever pastes the codes.
 
 ---
 
@@ -104,7 +133,9 @@ The hosting site (Netlify, GitHub and so on) only stores `index.html`. It never 
 
 - **Everyone must use the same version.** If you update `index.html`, re-upload it and make sure all 3 players use the new link. Different versions give different questions.
 - **Same game code, different names.** Two players with the same name are rejected when combining.
-- **Honesty rule:** someone could replay on a different phone or browser. Agree as a group that the first try counts.
+- **Limits of the check:** a device is recognised by an ID saved in its browser. If someone clears their browser data or uses private mode, that counts as a new device and uses one of the 3 places. The team then notices because a member is blocked, so make a new code.
+- **Opened by mistake?** Even opening the code and tapping Start on a 4th device is blocked. Just make a new code.
+- **Needs internet** to start the game, because the code is checked on the server.
 - **Works on** any modern phone or laptop browser (Chrome, Safari, Edge, Firefox). It needs internet only to load the page and font.
 
 ---
@@ -115,6 +146,10 @@ The hosting site (Netlify, GitHub and so on) only stores `index.html`. It never 
 |---|---|
 | "These codes come from different games" | Someone typed a different game code. Check that all 3 match exactly. |
 | "Code is missing, incomplete or has been changed" | Ask that player to tap **Copy my code** again and paste the full code. |
-| "You already played this game" | That name has already played this code on this phone. The saved result code is shown again. |
+| "You already played this game" | This phone has already played this code. The saved result code is shown again. |
+| "This code is already used on 3 devices" | Make a new code and share it with your team. Everyone plays again with the new code. |
+| "Someone on another device already joined this code as …" | Use your own name. If that really is you on a new phone, make a new code with your team. |
+| "The game server is not working" | The database isn't connected. Check the Vercel setup steps 2 to 4. |
+| "Could not check the code" | Check your internet and try again. |
 | Copy button doesn't work | Press and hold the code box, then choose **Select all** and **Copy**. |
 | Questions look different between players | Someone is using an old version. Everyone should use the same link. |
